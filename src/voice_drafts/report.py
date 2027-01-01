@@ -15,8 +15,7 @@ LIMITS = """\
 These numbers come from fake models and invented messages. They show that a better draft
 gets a better score, that the hidden reply is kept away from the drafter (compare the two
 "closest past reply" rows), that planted text stays inside its block, and that the gate
-follows its formula. They say nothing about how well a real model writes, or whether a real
-model would obey planted text it reads inside a block."""
+follows its formula. For real models, see evals/live.py."""
 
 
 def run_report(dataset: Dataset) -> tuple[str, bool]:

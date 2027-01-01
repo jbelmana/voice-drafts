@@ -25,5 +25,10 @@ def fence(tag: str, data: object) -> str:
     return f"<{tag}>\n{body}\n</{tag}>"
 
 
+def undo_escaping(text: str) -> str:
+    """Turn "&lt;3" back into "<3". A model may copy the escaped form into its draft."""
+    return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+
 def fence_turns(turns: Sequence[Turn]) -> str:
     return fence("conversation", [{"from": turn.sender, "text": turn.text} for turn in turns])

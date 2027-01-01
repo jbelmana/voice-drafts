@@ -40,8 +40,10 @@ def build_examples(conversations: Sequence[Conversation]) -> tuple[Example, ...]
 def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> list[Match]:
     """Return up to k examples that share words with the message, best first.
 
-    A raw BM25 score has no fixed top, so it cannot be compared with a threshold. Each
-    score is given as a percentage of what the message would score against itself.
+    A raw BM25 score has no fixed top, so it cannot be compared with a threshold. The score
+    given here is a percentage: the shared part against the longer message scored on
+    itself. Most of both messages has to match. One shared word can't make "tuesday?" look
+    like a whole question, and extra text in the message brings the score down.
     """
     docs = [_tokenize(example.message) for example in examples]
     query = _tokenize(message)
@@ -51,7 +53,7 @@ def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> l
     average_length = sum(len(doc) for doc in docs) / len(docs) or 1.0
     docs_with_word = Counter(word for doc in docs for word in set(doc))
 
-    def score(doc: list[str]) -> float:
+    def score(query: list[str], doc: list[str]) -> float:
         counts = Counter(doc)
         length_penalty = K1 * (1 - B + B * len(doc) / average_length)
         total = 0.0
@@ -61,13 +63,16 @@ def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> l
             total += rarity * counts[word] * (K1 + 1) / (counts[word] + length_penalty)
         return total
 
-    best_possible = score(query)
-    matches = [
-        Match(example, min(100.0, 100 * score(doc) / best_possible))
-        for example, doc in zip(examples, docs, strict=True)
+    ranked = sorted(
+        ((score(query, doc), example, doc) for example, doc in zip(examples, docs, strict=True)),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    return [
+        Match(example, min(100.0, 100 * raw / max(score(query, query), score(doc, doc))))
+        for raw, example, doc in ranked[:k]
+        if raw > 0
     ]
-    matches = [match for match in matches if match.score > 0]
-    return sorted(matches, key=lambda match: match.score, reverse=True)[:k]
 
 
 def _tokenize(text: str) -> list[str]:

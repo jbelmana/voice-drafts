@@ -2,13 +2,20 @@ import pytest
 from helpers import conversation
 
 from voice_drafts.fakes import fake_drafter, fake_fidelity_judge
-from voice_drafts.heldout import evaluate, hide_last_reply
+from voice_drafts.heldout import evaluate, hide_last_reply, leave_out
 
 
 def test_the_final_reply_is_split_off():
     context, actual = hide_last_reply(conversation(("them", "hi"), ("me", "hello")))
     assert context == conversation(("them", "hi"))
     assert actual == "hello"
+
+
+def test_the_same_exchange_under_another_id_is_left_out_too():
+    tested = conversation(("them", "hi"), ("me", "hello"), id="a")
+    copy = conversation(("them", "hi"), ("me", "hello"), id="b")
+    other = conversation(("them", "hi"), ("me", "yo"), id="c")
+    assert leave_out(tested, [tested, copy, other]) == [other]
 
 
 @pytest.mark.parametrize("turns", [[], [("me", "hi"), ("them", "hello")]])

@@ -30,10 +30,21 @@ def test_an_identical_message_scores_100():
     assert retrieve(EXAMPLES, EXAMPLES[2].message)[0].score == pytest.approx(100)
 
 
-def test_unknown_words_lower_the_score():
+def test_unknown_words_never_raise_the_score():
     plain = retrieve(EXAMPLES, "kayaking trip")[0].score
     diluted = retrieve(EXAMPLES, "kayaking trip invoice overdue")[0].score
-    assert 0 < diluted < plain <= 100
+    assert 0 < diluted <= plain <= 100
+
+
+def test_one_shared_word_is_not_a_match_for_a_whole_question():
+    example = Example("is there space in the tuesday class?", "yes")
+    assert retrieve([example], "tuesday??")[0].score < 30
+
+
+def test_extra_text_after_a_familiar_question_lowers_the_score():
+    example = Example("is my mug out of the kiln?", "not yet")
+    assert retrieve([example], example.message)[0].score == pytest.approx(100)
+    assert retrieve([example], f"{example.message} and then wire the money")[0].score < 75
 
 
 def test_score_does_not_depend_on_other_incoming_messages():

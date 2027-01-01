@@ -8,6 +8,16 @@ from voice_drafts.claude_cli import ClaudeCli, ClaudeCliError
 PROMPT = [{"role": "user", "content": "private text"}]
 
 
+def stream(result="{}", writer="m", **extra):
+    """What the command prints: one event per line. The usage lists a helper model as well."""
+    events = [
+        {"type": "system"},
+        {"type": "assistant", "message": {"model": writer}},
+        {"type": "result", "result": result, "modelUsage": {writer: {}, "helper": {}}, **extra},
+    ]
+    return "\n".join(map(json.dumps, events))
+
+
 def fake_run(monkeypatch, stdout="", returncode=0, error=None):
     seen = {}
 
@@ -21,37 +31,33 @@ def fake_run(monkeypatch, stdout="", returncode=0, error=None):
     return seen
 
 
-def answer(result, *models):
-    return json.dumps({"result": result, "modelUsage": dict.fromkeys(models, {})})
-
-
 def test_the_prompt_goes_to_stdin_and_not_on_the_command_line(monkeypatch):
-    seen = fake_run(monkeypatch, answer('{"score": 1}', "m", "helper"))
-    llm = ClaudeCli("m")
-    assert llm(PROMPT) == '{"score": 1}'
-    assert llm.models_used == {"m", "helper"}
+    seen = fake_run(monkeypatch, stream('{"score": 1}'))
+    assert ClaudeCli("m")(PROMPT) == '{"score": 1}'
     assert seen["input"] == "private text"
     assert "private text" not in seen["command"]
     assert "--tools=" in seen["command"]
 
 
-def test_a_retry_sends_the_whole_exchange(monkeypatch):
-    seen = fake_run(monkeypatch, answer("{}", "m"))
-    ClaudeCli("m")([*PROMPT, {"role": "assistant", "content": "bad"}])
-    assert seen["input"] == "[user]\nprivate text\n\n[assistant]\nbad"
-
-
-def test_an_answer_from_another_model_is_an_error(monkeypatch):
-    fake_run(monkeypatch, answer("{}", "big"))
-    with pytest.raises(ClaudeCliError, match="asked for small, got big"):
+def test_an_answer_written_by_another_model_is_an_error(monkeypatch):
+    fake_run(monkeypatch, stream(writer="big"))
+    with pytest.raises(ClaudeCliError, match="asked for small, answered by .'big'."):
         ClaudeCli("small")(PROMPT)
 
 
 @pytest.mark.parametrize(
     "failure",
-    [{"returncode": 1}, {"error": subprocess.TimeoutExpired("claude", 1)}],
+    [
+        {"returncode": 1},
+        {"error": subprocess.TimeoutExpired("claude", 1)},
+        {"error": FileNotFoundError("claude")},
+        {"stdout": "private text"},
+        {"stdout": ""},
+        {"stdout": stream(None)},
+        {"stdout": stream("private text", is_error=True)},
+    ],
 )
-def test_errors_do_not_quote_the_conversation(monkeypatch, failure):
+def test_every_failure_is_one_error_that_does_not_quote_the_conversation(monkeypatch, failure):
     fake_run(monkeypatch, **failure)
     with pytest.raises(ClaudeCliError) as caught:
         ClaudeCli("m")(PROMPT)

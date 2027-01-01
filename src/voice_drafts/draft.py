@@ -1,12 +1,11 @@
 """Ask the drafting model for one reply in the person's voice."""
 
-import html
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from voice_drafts.llm import Llm, ask_json, read_score, read_text
-from voice_drafts.prompting import DATA_RULE, fence, fence_turns
+from voice_drafts.prompting import DATA_RULE, fence, fence_turns, undo_escaping
 from voice_drafts.records import Conversation
 from voice_drafts.retrieval import Match
 from voice_drafts.voice import Voice
@@ -50,8 +49,7 @@ def build_draft_prompt(conversation: Conversation, voice: Voice, matches: Sequen
 
 def _parse(data: dict[str, Any]) -> Draft:
     return Draft(
-        # Prompts show "<3" as "&lt;3", and a model may copy that back.
-        text=html.unescape(read_text(data, "draft")),
+        text=undo_escaping(read_text(data, "draft")),
         self_score=read_score(data, "self_score"),
         rationale=read_text(data, "rationale"),
     )

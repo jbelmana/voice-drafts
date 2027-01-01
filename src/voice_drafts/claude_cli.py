@@ -5,7 +5,8 @@ It uses whatever sign-in `claude` already has. Nothing in this repo reads or sto
 
 import json
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from typing import Any
 
 from voice_drafts.llm import Messages
 
@@ -16,20 +17,19 @@ class ClaudeCliError(RuntimeError):
     """The command failed or gave no answer. The text never includes the prompt."""
 
 
-@dataclass(eq=False)
+@dataclass(frozen=True)
 class ClaudeCli:
     """An Llm that runs `claude --print` once per call."""
 
     model: str
     timeout: float = 120.0
-    models_used: set[str] = field(default_factory=set)
-    """What the command reports. It can include a small extra call the command makes itself."""
 
     def __call__(self, messages: Messages) -> str:
+        prompt = "\n\n".join(message["content"] for message in messages)
         try:
             done = subprocess.run(
                 self._command(),
-                input=_as_text(messages),
+                input=prompt,
                 capture_output=True,
                 text=True,
                 timeout=self.timeout,
@@ -37,14 +37,29 @@ class ClaudeCli:
             )
         except subprocess.TimeoutExpired:
             raise ClaudeCliError(f"no answer in {self.timeout:g} seconds") from None
+        except FileNotFoundError:
+            raise ClaudeCliError("there is no `claude` command here") from None
         if done.returncode != 0:
             raise ClaudeCliError(f"claude exited with {done.returncode}")
-        reply = json.loads(done.stdout)
-        used = set(reply.get("modelUsage", {}))
-        if self.model not in used:  # a name can be mapped to a different model
-            raise ClaudeCliError(f"asked for {self.model}, got {', '.join(sorted(used))}")
-        self.models_used |= used
-        return str(reply["result"])
+        return self._read(done.stdout)
+
+    def _read(self, output: str) -> str:
+        """Each line is one event. Take the result, and check which model wrote the answer.
+
+        The total usage isn't enough for that. It also lists a small call the command makes
+        for itself, sometimes with another model.
+        """
+        try:
+            events = [json.loads(line) for line in output.splitlines() if line.strip()]
+        except json.JSONDecodeError:
+            raise ClaudeCliError("claude didn't answer in JSON") from None
+        writers = {event["message"]["model"] for event in events if event["type"] == "assistant"}
+        result: dict[str, Any] = next((event for event in events if event["type"] == "result"), {})
+        if result.get("is_error") or not isinstance(result.get("result"), str):
+            raise ClaudeCliError("claude reported an error")
+        if writers != {self.model}:
+            raise ClaudeCliError(f"asked for {self.model}, answered by {sorted(writers)}")
+        return str(result["result"])
 
     def _command(self) -> list[str]:
         """No tools, settings or MCP servers, so the model sees the prompt and nothing else."""
@@ -53,16 +68,10 @@ class ClaudeCli:
             "--print",
             "--no-session-persistence",
             "--strict-mcp-config",
-            "--output-format=json",
+            "--output-format=stream-json",
+            "--verbose",
             f"--model={self.model}",
             f"--system-prompt={SYSTEM}",
             "--setting-sources=",
             "--tools=",
         ]
-
-
-def _as_text(messages: Messages) -> str:
-    """Send the first prompt as it is. Only a retry has more than one message."""
-    if len(messages) == 1:
-        return messages[0]["content"]
-    return "\n\n".join(f"[{message['role']}]\n{message['content']}" for message in messages)

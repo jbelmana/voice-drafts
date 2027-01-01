@@ -23,11 +23,9 @@ def ask_json[T](llm: Llm, prompt: str, parse: Callable[[dict[str, Any]], T]) -> 
     try:
         return parse(load_object(raw))
     except ValueError as error:
-        retry = [
-            *messages,
-            {"role": "assistant", "content": raw},
-            {"role": "user", "content": f"That was invalid: {error}. Send only the JSON object."},
-        ]
+        # The bad answer stays out of the retry. It may quote planted text, outside any block.
+        note = f"Your last answer was invalid: {error}. Send only the JSON object."
+        retry = [*messages, {"role": "user", "content": note}]
         return parse(load_object(llm(retry)))
 
 

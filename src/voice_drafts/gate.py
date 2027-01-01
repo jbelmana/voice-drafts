@@ -53,7 +53,8 @@ class Decision:
 
 
 def gate(draft: Draft, signals: Signals) -> Decision:
-    name, score = signals.lowest()
+    name, lowest = signals.lowest()
+    score = round(lowest, 1)
     action: Literal["send", "hold"] = "send" if score >= THRESHOLD else "hold"
     comparison = "at least" if action == "send" else "below"
     return Decision(

@@ -30,10 +30,14 @@ def evaluate(
     """
     results = []
     for tested in conversations:
-        others = [conversation for conversation in conversations if conversation is not tested]
-        voice = build_voice(persona, others)
+        voice = build_voice(persona, leave_out(tested, conversations))
         results.append(run_heldout(tested, voice, draft_llm=draft_llm, judge_llm=judge_llm))
     return results
+
+
+def leave_out(tested: Conversation, conversations: Sequence[Conversation]) -> list[Conversation]:
+    """Everything else, compared by content. An export can hold one exchange under two ids."""
+    return [other for other in conversations if other.turns != tested.turns]
 
 
 def run_heldout(

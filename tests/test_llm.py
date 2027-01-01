@@ -18,7 +18,14 @@ def test_valid_answer_needs_one_call():
 def test_invalid_answer_is_retried_once(bad):
     llm = Scripted(bad, '{"score": 40}')
     assert ask(llm) == 40
-    assert [message["role"] for message in llm.calls[1]] == ["user", "assistant", "user"]
+    first, note = llm.calls[1]
+    assert first["content"] == "question" and "was invalid" in note["content"]
+
+
+def test_a_bad_answer_is_not_repeated_in_the_retry():
+    llm = Scripted("planted text", '{"score": 40}')
+    ask(llm)
+    assert not any("planted text" in message["content"] for message in llm.calls[1])
 
 
 def test_second_invalid_answer_raises():

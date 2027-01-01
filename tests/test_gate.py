@@ -43,6 +43,11 @@ def test_reason_names_the_lowest_signal_and_the_draft_is_kept():
     assert decision.draft is not None and decision.draft.text == "hi"
 
 
+def test_the_score_shown_is_the_score_compared():
+    reason = gate(Draft("hi", 100, "why"), Signals(100, 100, 56.6, 80)).reason
+    assert reason == "lowest is support, 66.0, at least 66"
+
+
 @pytest.mark.parametrize(
     ("turns", "expected"),
     [
