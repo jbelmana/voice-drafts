@@ -8,7 +8,7 @@ from voice_drafts.judge import Fidelity, judge_fidelity
 from voice_drafts.llm import Llm
 from voice_drafts.pipeline import require_separate_judge
 from voice_drafts.records import Conversation, Persona, last_incoming
-from voice_drafts.retrieval import retrieve
+from voice_drafts.retrieval import build_examples, retrieve
 from voice_drafts.voice import Voice, build_voice
 
 
@@ -36,8 +36,25 @@ def evaluate(
 
 
 def leave_out(tested: Conversation, conversations: Sequence[Conversation]) -> list[Conversation]:
-    """Everything else, compared by content. An export can hold one exchange under two ids."""
-    return [other for other in conversations if other.turns != tested.turns]
+    """Every conversation that doesn't hold one of the tested messages with the same reply.
+
+    An export can repeat an exchange under another id or inside a longer conversation, so this
+    compares the text, ignoring capitals and spacing.
+    """
+    hidden = _exchanges(tested)
+    return [
+        other
+        for other in conversations
+        if other.turns != tested.turns and not hidden & _exchanges(other)
+    ]
+
+
+def _exchanges(conversation: Conversation) -> set[tuple[str, str]]:
+    def plain(text: str) -> str:
+        return " ".join(text.lower().split())
+
+    examples = build_examples([conversation])
+    return {(plain(example.message), plain(example.reply)) for example in examples}
 
 
 def run_heldout(

@@ -37,8 +37,8 @@ class ClaudeCli:
             )
         except subprocess.TimeoutExpired:
             raise ClaudeCliError(f"no answer in {self.timeout:g} seconds") from None
-        except FileNotFoundError:
-            raise ClaudeCliError("there is no `claude` command here") from None
+        except OSError:
+            raise ClaudeCliError("the `claude` command is missing or won't start") from None
         if done.returncode != 0:
             raise ClaudeCliError(f"claude exited with {done.returncode}")
         return self._read(done.stdout)
@@ -51,10 +51,11 @@ class ClaudeCli:
         """
         try:
             events = [json.loads(line) for line in output.splitlines() if line.strip()]
-        except json.JSONDecodeError:
-            raise ClaudeCliError("claude didn't answer in JSON") from None
-        writers = {event["message"]["model"] for event in events if event["type"] == "assistant"}
-        result: dict[str, Any] = next((event for event in events if event["type"] == "result"), {})
+            answers = [event for event in events if event["type"] == "assistant"]
+            writers = {str(answer["message"]["model"]) for answer in answers}
+            result: dict[str, Any] = next((e for e in events if e["type"] == "result"), {})
+        except (ValueError, KeyError, TypeError):
+            raise ClaudeCliError("claude printed something this can't read") from None
         if result.get("is_error") or not isinstance(result.get("result"), str):
             raise ClaudeCliError("claude reported an error")
         if writers != {self.model}:

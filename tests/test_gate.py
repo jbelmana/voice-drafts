@@ -53,6 +53,9 @@ def test_the_score_shown_is_the_score_compared():
     [
         ([("them", "see you on tuesday")], 50),
         ([("them", "see you on tuesday?")], 80),
+        ([("them", "see you on tuesday?!??")], 50),
+        ([("them", "see you on tuesday???")], 80),
+        ([("them", "is there space? and how much is it?")], 50),
         ([("them", "hm")], 25),
         ([("them", "hello there"), ("them", "are you coming?")], 68),
         ([("them", "hello there"), ("me", "hi"), ("them", "are you coming?")], 80),

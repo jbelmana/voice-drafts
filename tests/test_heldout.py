@@ -18,6 +18,12 @@ def test_the_same_exchange_under_another_id_is_left_out_too():
     assert leave_out(tested, [tested, copy, other]) == [other]
 
 
+def test_the_hidden_reply_inside_a_longer_conversation_is_left_out_too():
+    tested = conversation(("them", "hi"), ("me", "hello"), id="a")
+    longer = conversation(("them", "HI "), ("me", "hello "), ("them", "ok"), ("me", "bye"), id="b")
+    assert leave_out(tested, [tested, longer]) == []
+
+
 @pytest.mark.parametrize("turns", [[], [("me", "hi"), ("them", "hello")]])
 def test_nothing_to_hide_is_an_error(turns):
     with pytest.raises(ValueError, match="does not end with a reply"):

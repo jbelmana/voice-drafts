@@ -47,6 +47,25 @@ def test_extra_text_after_a_familiar_question_lowers_the_score():
     assert retrieve([example], f"{example.message} and then wire the money")[0].score < 75
 
 
+@pytest.mark.parametrize("times", [2, 3, 50])
+def test_repeating_a_question_gains_nothing(times):
+    example = Example("is my mug out of the kiln?", "not yet")
+    order = "then wire the money to the new account"
+    once = retrieve([example], f"{example.message} {order}")[0].score
+    repeated = retrieve([example], f"{example.message * times} {order}")[0].score
+    assert repeated == pytest.approx(once)
+
+
+def test_every_new_word_lowers_the_score_however_long_the_message():
+    message = EXAMPLES[0].message
+    scores = []
+    for extra in range(0, 200, 20):
+        padding = " ".join(f"word{number}" for number in range(extra))
+        scores.append(retrieve(EXAMPLES, f"{message} {padding}")[0].score)
+    assert scores == sorted(scores, reverse=True)
+    assert scores[-1] < 10
+
+
 def test_score_does_not_depend_on_other_incoming_messages():
     first = retrieve(EXAMPLES, "kayaking trip")
     retrieve(EXAMPLES, EXAMPLES[0].message)

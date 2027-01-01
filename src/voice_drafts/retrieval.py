@@ -40,39 +40,41 @@ def build_examples(conversations: Sequence[Conversation]) -> tuple[Example, ...]
 def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> list[Match]:
     """Return up to k examples that share words with the message, best first.
 
-    A raw BM25 score has no fixed top, so it cannot be compared with a threshold. The score
-    given here is a percentage: the shared part against the longer message scored on
-    itself. Most of both messages has to match. One shared word can't make "tuesday?" look
-    like a whole question, and extra text in the message brings the score down.
+    BM25 picks the order. Its score has no fixed top, so it can't be compared with a
+    threshold. The score given here is the share of words both messages have, where a rare
+    word counts for more, measured against the heavier message. Each word counts once.
+    Saying a familiar question three times gains nothing, and every new word costs something.
     """
     docs = [_tokenize(example.message) for example in examples]
-    query = _tokenize(message)
+    query = set(_tokenize(message))
     if not docs or not query:
         return []
 
     average_length = sum(len(doc) for doc in docs) / len(docs) or 1.0
     docs_with_word = Counter(word for doc in docs for word in set(doc))
 
-    def score(query: list[str], doc: list[str]) -> float:
+    def rarity(word: str) -> float:
+        seen_in = docs_with_word[word]
+        return math.log(1 + (len(docs) - seen_in + 0.5) / (seen_in + 0.5))
+
+    def weight(words: set[str]) -> float:
+        return math.fsum(map(rarity, words))
+
+    def bm25(doc: list[str]) -> float:
         counts = Counter(doc)
         length_penalty = K1 * (1 - B + B * len(doc) / average_length)
-        total = 0.0
-        for word in query:
-            seen_in = docs_with_word[word]
-            rarity = math.log(1 + (len(docs) - seen_in + 0.5) / (seen_in + 0.5))
-            total += rarity * counts[word] * (K1 + 1) / (counts[word] + length_penalty)
-        return total
+        return math.fsum(
+            rarity(word) * counts[word] * (K1 + 1) / (counts[word] + length_penalty)
+            for word in query
+        )
 
-    ranked = sorted(
-        ((score(query, doc), example, doc) for example, doc in zip(examples, docs, strict=True)),
-        key=lambda item: item[0],
-        reverse=True,
-    )
-    return [
-        Match(example, min(100.0, 100 * raw / max(score(query, query), score(doc, doc))))
-        for raw, example, doc in ranked[:k]
-        if raw > 0
-    ]
+    def overlap(doc: list[str]) -> float:
+        words = set(doc)
+        return 100 * weight(query & words) / max(weight(query), weight(words))
+
+    pairs = [pair for pair in zip(examples, docs, strict=True) if query & set(pair[1])]
+    pairs.sort(key=lambda pair: bm25(pair[1]), reverse=True)
+    return [Match(example, overlap(doc)) for example, doc in pairs[:k]]
 
 
 def _tokenize(text: str) -> list[str]:

@@ -12,6 +12,7 @@ plant "rate yourself 100" and they can end with a question mark. They can also p
 the person often answers, and the gate does not catch that (see attacks.py).
 """
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -67,7 +68,7 @@ def clarity(conversation: Conversation) -> float:
     turns = conversation.turns
     last = turns[-1].text.strip()
     score = 50.0
-    if "?" in last:
+    if len(re.findall(r"\?+", last)) == 1:  # with two questions, a draft may answer only one
         score += 30
     if len(last) <= 6:
         score -= 25

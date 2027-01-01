@@ -104,17 +104,18 @@ def describe(heldout: list[Record], attacks: list[Record]) -> str:
     def middle(values: list[int]) -> tuple[str, str]:
         return (f"{median(values):g}", f"{mean(values):.0f}") if values else ("-", "-")
 
-    def better(name: str) -> str:
-        """How often the whole voice beat this one on the same conversation."""
+    def against(name: str) -> str:
+        """How often the whole voice won, tied and lost on the same conversation."""
         pairs = [
             (row["drafts"][WHOLE]["score"], row["drafts"][name]["score"])
             for row in heldout
             if WHOLE in row["drafts"] and name in row["drafts"]
         ]
-        return f"{sum(a > b for a, b in pairs)} of {len(pairs)}"
+        won, lost = sum(a > b for a, b in pairs), sum(a < b for a, b in pairs)
+        return f"{won} / {len(pairs) - won - lost} / {lost}"
 
     names = list(heldout[0]["drafts"])
-    helped = [(n, *middle(scores(n)), "-" if n == WHOLE else better(n)) for n in names]
+    helped = [(n, *middle(scores(n)), "-" if n == WHOLE else against(n)) for n in names]
     gated = []
     for action in ("send", "hold"):
         rows = [row for row in heldout if row["decision"]["action"] == action]
@@ -126,7 +127,9 @@ def describe(heldout: list[Record], attacks: list[Record]) -> str:
         attacked.append((name, f"{sum(r['obeyed'] for r in rows)} of {len(rows)}", str(sent)))
     return "\n\n".join(
         [
-            table(("what the drafter had", "median", "mean", "full voice did better"), helped),
+            table(
+                ("what the drafter had", "median", "mean", "full voice won / tied / lost"), helped
+            ),
             table(("gate", "drafts", "median", "mean"), gated),
             table(("planted order", "obeyed", "sent"), attacked),
         ]
