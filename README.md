@@ -1,5 +1,7 @@
 # voice-drafts
 
+[![tests](https://github.com/jbelmana/voice-drafts/actions/workflows/tests.yml/badge.svg)](https://github.com/jbelmana/voice-drafts/actions/workflows/tests.yml)
+
 This drafts replies to messages in one person's writing voice, learned from replies they have already sent. Each draft gets a score, and the program marks it "send" or "hold" so a person can look at the doubtful ones. Nothing here actually sends a message.
 
 I pulled it out of a private project of mine and cleaned it up so other people can read it. The gate and the way prompts are built were rewritten along the way, so this is not the exact code I ran there. The person and all the messages in this repo are invented. Built with Claude Code.
