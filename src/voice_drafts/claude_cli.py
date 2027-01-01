@@ -51,7 +51,7 @@ class ClaudeCli:
         for itself, sometimes with another model.
         """
         try:
-            events = [json.loads(line) for line in output.splitlines() if line.strip()]
+            events = [json.loads(line) for line in output.split("\n") if line.strip()]
             answers = [event for event in events if event["type"] == "assistant"]
             writers = {str(answer["message"]["model"]) for answer in answers}
             result: dict[str, Any] = next((e for e in events if e["type"] == "result"), {})

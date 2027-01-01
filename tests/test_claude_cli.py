@@ -15,7 +15,8 @@ def stream(result="{}", writer="m", **extra):
         {"type": "assistant", "message": {"model": writer}},
         {"type": "result", "result": result, "modelUsage": {writer: {}, "helper": {}}, **extra},
     ]
-    return "\n".join(map(json.dumps, events))
+    # The real command leaves a character such as U+2028 as it is.
+    return "\n".join(json.dumps(event, ensure_ascii=False) for event in events)
 
 
 def fake_run(monkeypatch, stdout="", returncode=0, error=None):
@@ -43,8 +44,8 @@ def test_strange_bytes_from_a_real_command_are_the_same_error(tmp_path, monkeypa
 
 
 def test_the_prompt_goes_to_stdin_and_not_on_the_command_line(monkeypatch):
-    seen = fake_run(monkeypatch, stream('{"score": 1}'))
-    assert ClaudeCli("m")(PROMPT) == '{"score": 1}'
+    seen = fake_run(monkeypatch, stream('{"score": 1}\u2028'))
+    assert ClaudeCli("m")(PROMPT) == '{"score": 1}\u2028'
     assert seen["input"] == "private text"
     assert "private text" not in seen["command"]
     assert "--tools=" in seen["command"]
