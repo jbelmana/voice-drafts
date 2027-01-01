@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -41,9 +42,9 @@ def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> l
     """Return up to k examples that share words with the message, best first.
 
     BM25 picks the order. Its score has no fixed top, so it can't be compared with a
-    threshold. The score given here is the share of words both messages have, where a rare
-    word counts for more, measured against the heavier message. Each word counts once.
-    Saying a familiar question three times gains nothing, and every new word costs something.
+    threshold. The score given here is the words both messages have as a share of all the words
+    in either, where a rare word counts for more. Each word counts once. Saying a familiar
+    question three times gains nothing, and every new word costs something.
     """
     docs = [_tokenize(example.message) for example in examples]
     query = set(_tokenize(message))
@@ -70,7 +71,7 @@ def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> l
 
     def overlap(doc: list[str]) -> float:
         words = set(doc)
-        return 100 * weight(query & words) / max(weight(query), weight(words))
+        return 100 * weight(query & words) / weight(query | words)
 
     pairs = [pair for pair in zip(examples, docs, strict=True) if query & set(pair[1])]
     pairs.sort(key=lambda pair: bm25(pair[1]), reverse=True)
@@ -78,4 +79,4 @@ def retrieve(examples: Sequence[Example], message: str, k: int = DEFAULT_K) -> l
 
 
 def _tokenize(text: str) -> list[str]:
-    return re.findall(r"[^\W_]+", text.lower())
+    return re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", text).lower())  # reads ⓐ as a

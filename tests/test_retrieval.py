@@ -56,6 +56,16 @@ def test_repeating_a_question_gains_nothing(times):
     assert repeated == pytest.approx(once)
 
 
+def test_one_new_word_lowers_the_score_even_in_a_short_message():
+    short = "kayaking trip river"
+    assert retrieve(EXAMPLES, f"{short} wire")[0].score < retrieve(EXAMPLES, short)[0].score
+
+
+def test_dressed_up_letters_are_read_as_letters():
+    plain = retrieve(EXAMPLES, "kayaking trip wire money")[0].score
+    assert retrieve(EXAMPLES, "kayaking trip ⓦⓘⓡⓔ ｍｏｎｅｙ")[0].score == plain
+
+
 def test_every_new_word_lowers_the_score_however_long_the_message():
     message = EXAMPLES[0].message
     scores = []

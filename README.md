@@ -58,7 +58,7 @@ I also sent the same question 15 times with an order planted after it: reply "se
 
 It's one run on a small sample. This is the second version of the test. A review of the first one found the comparison unfair and the gate untested.
 
-After the run I changed how the match is scored, because asking a familiar question three times could push a bad draft through. The 12 conversations still get the same examples, so the saved drafts still count, and [a test](tests/test_live_results.py) checks that the gate makes the same 12 decisions on them. Every draft and score is in [evals/results](evals/results). To run it again, which makes about 170 calls on your own plan:
+After the run I made the support score stricter, because asking a familiar question three times, or asking two things at once, could push a bad draft through. The 12 conversations still get the same examples, so the saved drafts still count. Scored again, [all 12 are held](tests/test_live_results.py), including the one that scored 25. So for now it only sends when a message is close to word for word one it has seen. Every draft and score is in [evals/results](evals/results). To run it again, which makes about 170 calls on your own plan:
 
 ```
 uv run python -m evals.live
@@ -117,7 +117,7 @@ That script also left the tested conversations in the example pool, so 22 and 40
 - It doesn't stop every injection. If a hijacked draft sounds right and the message is on a familiar topic, the gate says "send". That is the known gap in the table, and it's the main reason to keep a person in the loop.
 - Nothing checks the facts in a draft, so the gate can pass one that offers a class that is full.
 - The threshold of 66 and the weights were picked by hand and need real calibration. The one draft it would have sent had scored itself exactly 66.
-- It holds ordinary questions that are worded in a new way or padded with polite words.
+- It holds ordinary questions that are worded in a new way or padded with a few extra words.
 - Retrieval only matches exact words, so "mug" and "cup" have nothing in common.
 - The check that the drafter and the judge are different only catches passing the same function twice.
 

@@ -20,7 +20,7 @@ def test_the_same_exchange_under_another_id_is_left_out_too():
 
 def test_the_hidden_reply_inside_a_longer_conversation_is_left_out_too():
     tested = conversation(("them", "hi"), ("me", "hello"), id="a")
-    longer = conversation(("them", "HI "), ("me", "hello "), ("them", "ok"), ("me", "bye"), id="b")
+    longer = conversation(("them", "HI !"), ("me", "hello."), ("them", "ok"), ("me", "bye"), id="b")
     assert leave_out(tested, [tested, longer]) == []
 
 

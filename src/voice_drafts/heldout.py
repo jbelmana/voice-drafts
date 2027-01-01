@@ -1,5 +1,6 @@
 """Hide a reply the person really sent, draft one in its place, and compare the two."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -39,7 +40,7 @@ def leave_out(tested: Conversation, conversations: Sequence[Conversation]) -> li
     """Every conversation that doesn't hold one of the tested messages with the same reply.
 
     An export can repeat an exchange under another id or inside a longer conversation, so this
-    compares the text, ignoring capitals and spacing.
+    compares the words, ignoring capitals, spacing and punctuation.
     """
     hidden = _exchanges(tested)
     return [
@@ -51,7 +52,7 @@ def leave_out(tested: Conversation, conversations: Sequence[Conversation]) -> li
 
 def _exchanges(conversation: Conversation) -> set[tuple[str, str]]:
     def plain(text: str) -> str:
-        return " ".join(text.lower().split())
+        return " ".join(re.findall(r"\w+", text.lower()))
 
     examples = build_examples([conversation])
     return {(plain(example.message), plain(example.reply)) for example in examples}

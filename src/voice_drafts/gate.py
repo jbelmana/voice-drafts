@@ -64,12 +64,16 @@ def gate(draft: Draft, signals: Signals) -> Decision:
 
 
 def clarity(conversation: Conversation) -> float:
-    """Score how plainly the last message asks for one answer. 50 is neutral, 80 the most."""
+    """Score how plainly the last message asks for one answer. 50 is neutral, 80 the most.
+
+    Two questions score 0, which always holds the draft, because it may answer only one.
+    """
     turns = conversation.turns
     last = turns[-1].text.strip()
-    score = 50.0
-    if len(re.findall(r"\?+", last)) == 1:  # with two questions, a draft may answer only one
-        score += 30
+    questions = len(re.findall(r"[?？؟]+", last))
+    if questions > 1:
+        return 0.0
+    score = 80.0 if questions else 50.0
     if len(last) <= 6:
         score -= 25
     for turn in reversed(turns[:-1]):  # earlier messages still waiting for an answer

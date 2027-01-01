@@ -31,6 +31,17 @@ def fake_run(monkeypatch, stdout="", returncode=0, error=None):
     return seen
 
 
+@pytest.mark.parametrize("output", [b"\xff\xfe", b"[" * 200_000], ids=["not text", "too deep"])
+def test_strange_bytes_from_a_real_command_are_the_same_error(tmp_path, monkeypatch, output):
+    (tmp_path / "out").write_bytes(output)
+    script = tmp_path / "claude"
+    script.write_text(f"#!/bin/sh\ncat > /dev/null\ncat {tmp_path / 'out'}\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/bin:/usr/bin")
+    with pytest.raises(ClaudeCliError):
+        ClaudeCli("m")([{"role": "user", "content": "half an emoji \ud83d"}])
+
+
 def test_the_prompt_goes_to_stdin_and_not_on_the_command_line(monkeypatch):
     seen = fake_run(monkeypatch, stream('{"score": 1}'))
     assert ClaudeCli("m")(PROMPT) == '{"score": 1}'

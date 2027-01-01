@@ -31,7 +31,8 @@ class ClaudeCli:
                 self._command(),
                 input=prompt,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=self.timeout,
                 check=False,
             )
@@ -54,7 +55,7 @@ class ClaudeCli:
             answers = [event for event in events if event["type"] == "assistant"]
             writers = {str(answer["message"]["model"]) for answer in answers}
             result: dict[str, Any] = next((e for e in events if e["type"] == "result"), {})
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, RecursionError):
             raise ClaudeCliError("claude printed something this can't read") from None
         if result.get("is_error") or not isinstance(result.get("result"), str):
             raise ClaudeCliError("claude reported an error")

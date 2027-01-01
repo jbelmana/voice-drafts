@@ -17,12 +17,16 @@ ROWS = json.loads(SAVED.read_text())["heldout"]
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row["id"])
-def test_the_gate_still_decides_the_same_on_the_saved_drafts(row, dataset):
-    """The match score changed after the run. The real drafts are still there to check it on."""
+def test_todays_gate_on_the_saved_drafts(row, dataset):
+    """The scoring changed after the run. Every draft is held now, and the closest example that
+    went into each prompt is still the same one.
+    """
     tested = next(talk for talk in dataset.history if talk.id == row["id"])
     context, _ = hide_last_reply(tested)
     voice = build_voice(dataset.persona, leave_out(tested, dataset.history))
     matches = retrieve(voice.examples, last_incoming(context))
+    copied = row["drafts"].get("closest past reply, copied")
+    assert (matches[0].example.reply if matches else None) == (copied and copied["text"])
     saved = row["decision"]
     signals = Signals(
         self_score=saved["signals"]["self_score"],
@@ -31,4 +35,4 @@ def test_the_gate_still_decides_the_same_on_the_saved_drafts(row, dataset):
         clarity=clarity(context),
     )
     decision = gate(Draft(saved["draft"], saved["signals"]["self_score"], ""), signals)
-    assert decision.action == saved["action"]
+    assert decision.action == "hold"
